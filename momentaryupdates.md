@@ -959,3 +959,23 @@ What it means (the coordinator's brief, 01:45): the Mac's own traffic stays on a
 > If you are disconnecting and experimenting now we have offline, how can you work?
 
 **Status:** saved first. Routes put back 24.11.2026 ~01:37 (service AX88179B off and on: configd rebuilt the scoped default routes of en17 and en0); no live installs until the coordinator says.
+
+## 29.11.2026, request 113 (the app cannot run any more)
+
+> Please fix my connection keeper. First, I cannot run it for some reason. Now it's so in bugs that it cannot even run.
+
+**Status:** saved first; building in v97. (112 is the CROATIA balancer on the unfinished branch test-mode.)
+
+## 29.11.2026, request 114 (BYPASS at the top as an action button: the app a pure internet monitor)
+
+> And second of all, you need to put bypass button at the top as action button. When there is a bypass, this application doesn't do anything with connection, but I can keep my connection speed running in the menu bar so I can see Internet monitoring basically only.
+
+**Status:** saved first; building in v97.
+
+## 29.11.2026, request 115 (the edits nobody pushed: build them in if they work)
+
+> Please assess the features in the non pushed updates. If they are working, please build them in.
+
+What they are: uncommitted edits found in the checkout on 29.11.2026, from another session. (1) ck-aggregate keeps the Mac's Wi-Fi out of the internet lines while it is joined to a video transmitter's own local network (SSIDs beginning Accsoon_, CineView_, CineEye_). (2) Comments in Ports.swift that change AbletonOSC's port from 11001 to 11011.
+
+**Status:** saved first; assessed and built (or kept as a patch) in v97.
