@@ -46,19 +46,23 @@ enum OnOff {
         return said
     }
 
-    // At start: a login start after OFF quits; a start by hand clears OFF and brings aggregation back if it was on.
-    static func atStart(login: Bool) -> Bool {
-        if UserDefaults.standard.bool(forKey: offKey) {
-            if login { return false }
-            UserDefaults.standard.set(false, forKey: offKey)
-            if UserDefaults.standard.bool(forKey: resumeKey) {
-                UserDefaults.standard.set(false, forKey: resumeKey)
-                DispatchQueue.global().async {
-                    for l in Aggregation.setMode(true) { appendLog("\(logStamp()) ON: \(l)") }
-                }
-            }
-        }
-        return true
+    // At start (request 113, 29.11.2026): a start after OFF comes up in BYPASS, a pure monitor: nothing of the app goes back
+    // into the path by itself (until v96 it turned the aggregation back on). BYPASS remembers whether the aggregation was on,
+    // so one press of BYPASS brings it back. A real login-item start after OFF quits (AppShell.applicationDidFinishLaunching).
+    static var wasOff = false
+    static func atStart() {
+        guard UserDefaults.standard.bool(forKey: offKey) else { return }
+        wasOff = true
+        let resume = UserDefaults.standard.bool(forKey: resumeKey)
+        if !Bypass.on { Bypass.write(aggregate: resume, how: "the first start after OFF") }
+        appendLog("\(logStamp()) START after OFF: in BYPASS (the app only watches); BYPASS brings back " + (resume ? "the aggregation" : "the keeper"))
+    }
+
+    // called once the app runs and was not a login start: OFF is over
+    static func offIsOver() {
+        guard wasOff else { return }
+        UserDefaults.standard.set(false, forKey: offKey)
+        UserDefaults.standard.set(false, forKey: resumeKey)
     }
 }
 

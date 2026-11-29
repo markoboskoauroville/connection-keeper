@@ -18,6 +18,7 @@ extension Stripe {
 
     func probeLines() {
         if probing { return }
+        if Bypass.gate("health probe (every 20 s)") { return }           // request 114: no curl through the lines, no order
         probing = true
         DispatchQueue.global().async {
             var targets: [String] = []

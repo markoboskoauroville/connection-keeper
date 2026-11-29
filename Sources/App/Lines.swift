@@ -182,8 +182,9 @@ extension Stripe {
         scanning = true
         let main = iface
         let seen = adbSeen, seenAt = nothingAt
+        let bypass = Bypass.on
         DispatchQueue.global().async {
-            let st = Aggregation.status()
+            let st = bypass ? nil : Aggregation.status()           // request 114: no server in BYPASS
             let wifi = Net.wifiInterface()
             var found: [OtherLine] = []
             var routers: [String: String] = [:]                 // v89: each line's router, for the same-road rule (Ticks.swift)
@@ -198,6 +199,18 @@ extension Stripe {
                                        sameAs: st?.ignored.first { $0.device == i }?.sameLineAs))
             }
             // v81 (request 89): adb looked at; a change (a phone plugged in or out) or every 30 s: the Nothing's cable said
+            // request 114: in BYPASS no adb at all (no phone server started, no forwards): only the Mac's own devices
+            if bypass {
+                Bypass.gate("phones over adb (scan)")
+                DispatchQueue.main.async {
+                    self.scanning = false
+                    self.others = found
+                    self.agg = nil
+                    LineMemory.learn(routers: routers, ips: [:])
+                    self.layoutLines()
+                }
+                return
+            }
             let adbNow = CableOnly.entries().map { "\($0.serial)=\($0.state)\($0.usb ? "u" : "")" }.sorted().joined(separator: " ")
             var nothing: (ok: Bool, words: String, detail: String)?
             if adbNow != seen || Date().timeIntervalSince(seenAt) > 30 {
@@ -467,6 +480,7 @@ extension Stripe {
     @objc func pickAggregate() { switchMode(true) }
 
     func switchMode(_ aggregate: Bool, done: (() -> Void)? = nil) {
+        if refusedInBypass("the mode \(aggregate ? "aggregate" : "one connection")") { done?(); return }
         if aggregate && Aggregation.selected.isEmpty {
             // nothing ticked yet: every usable line that is its own line
             var s: [String] = []
@@ -554,6 +568,7 @@ extension Stripe {
 
     func readRadios() {
         if radioReading { return }
+        if Bypass.gate("the phones' 4G / 5G reading") { return }
         radioReading = true
         let serials = others.filter { Phones.isPhone($0.iface) }.map { String($0.iface.dropFirst(4)) }
         DispatchQueue.global().async {
@@ -569,6 +584,7 @@ extension Stripe {
 
     @objc func radioPressed(_ b: NSButton) {
         guard let serial = b.identifier?.rawValue else { return }
+        if refusedInBypass("a 4G / 5G switch on a phone") { return }
         let five = b.title == "5G"
         let slot = radioStates[serial]?.slot
         b.contentTintColor = Ink.amber

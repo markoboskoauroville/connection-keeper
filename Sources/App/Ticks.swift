@@ -186,6 +186,12 @@ extension Stripe {
     // switching work (joining a Wi-Fi, the aggregation on or off, the service order) runs on ONE serial worker, the
     // latest ticks win (as v86's choice queue).
     func setTicks(_ wanted: [String]) {
+        // request 114: in BYPASS the ticks are not applied (and not overwritten: the kept ticks come back when BYPASS ends)
+        if Bypass.gate("ticks applied") {
+            appendLog("\(logStamp()) TICKS not applied, BYPASS is on: \(wanted.isEmpty ? "none" : wanted.joined(separator: " + ")) (the ticks kept: \(Aggregation.selected.joined(separator: " + ")))")
+            show("BYPASS is on: the app does not touch the connection. Press BYPASS to bring the ticks back first", Ink.amber, for: 10)
+            layoutLines(); return
+        }
         let c = cleanTicks(wanted)
         if !c.dropped.isEmpty { sayDropped(c.dropped) }
         let sel = c.kept
@@ -408,33 +414,4 @@ extension Stripe {
     }
 }
 
-// BYPASS (request 109, Marko 24.11.2026: "Please to aggregate give the bypass button next to this grip for resizing"): one
-// press takes the aggregation out of the path: no tick, so the mode is "one connection": no tunnel, no relay, the Mac
-// straight on its own connection, the app open and the ticks, the ↓ line and the way (FRANKFURT / CROATIA) remembered.
-// It stays lit (amber) while bypassed; a second press brings back the same ticks. ON / OFF stays what it was (OFF stops
-// everything and quits the app); BYPASS is the drop-down's switch too.
-extension Stripe {
-    var bypassed: Bool { tickedNames.isEmpty && !Aggregation.selected.isEmpty }
-
-    @objc func bypassPressed() {
-        if !tickedNames.isEmpty {
-            appendLog("\(logStamp()) BYPASS on: the Mac straight on its own connection; the ticks kept (\(tickedNames.joined(separator: " + ")))")
-            setTicks([])
-            show("BYPASS: the Mac straight on its own connection (the ticks are kept; BYPASS again brings them back)", Ink.amber, for: 12)
-        } else if !Aggregation.selected.isEmpty {
-            appendLog("\(logStamp()) BYPASS off: the ticks back (\(Aggregation.selected.joined(separator: " + ")))")
-            setTicks(Aggregation.selected)
-        } else {
-            show("BYPASS: no ticks to come back to: tick the lines in the list", Ink.amber, for: 8)
-        }
-        showBypass()
-    }
-
-    func showBypass() {
-        let on = bypassed
-        bypassWord.contentTintColor = on ? Ink.amber : Ink.grey
-        bypassWord.setAccessibilityValue(on ? "on" : "off")
-        bypassWord.toolTip = on ? "BYPASS is on: the aggregation is out of the path, the Mac straight on its own connection. Click: the ticked lines again (" + Aggregation.selected.joined(separator: " + ") + ")."
-            : "BYPASS: take the aggregation out of the path (no tunnel, no relay), the app stays open and the ticks are kept"
-    }
-}
+// BYPASS: request 109 (v96) became request 114 (v97): BypassMode.swift.

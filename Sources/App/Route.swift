@@ -34,6 +34,7 @@ extension Stripe {
     @objc func pickBoth() { pickRoute(.both) }
 
     func pickRoute(_ r: Route) {
+        if refusedInBypass("the AGGREGATE / MAC / BOTH switch") { showRoute(); return }
         let was = Route.current
         guard r != was else { showRoute(); return }
         appendLog("\(logStamp()) ROUTE \(was.rawValue) → \(r.rawValue) (pressed on the stripe)")

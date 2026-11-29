@@ -1118,7 +1118,13 @@ func test(seconds: Int, only: String? = nil) {
 
 let argv = Array(CommandLine.arguments.dropFirst())
 switch argv.first ?? "" {
-case "serve": Server().run()
+case "serve":
+    // request 114: BYPASS on, the server does not start (launchd keeps it alive: it waits here, serving nothing, until BYPASS ends)
+    if Bypass.on {
+        appendLog("\(logStamp()) ck-aggregate: BYPASS is on, not serving (waiting for BYPASS to end)")
+        while Bypass.on { sleep(2) }
+    }
+    Server().run()
 case "uplinks":
     let d = Lines.discover()
     for u in d.lines { print("line: \(u.name) (\(u.iface)) gateway \(u.gateway ?? "?") \(u.gatewayMAC ?? "?") public \(u.publicIP ?? "?") \(Int(u.mbps)) Mbit/s") }

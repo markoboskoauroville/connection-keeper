@@ -12,7 +12,9 @@ final class ShellOut { var data = Data() }
 
 @discardableResult
 func shell(_ path: String, _ args: [String], timeout: TimeInterval = 20) -> (status: Int32, out: String) {
-    autoreleasepool {
+    // request 114: while BYPASS is on, no command that changes the network runs (Bypass.swift, net 3)
+    if let why = Bypass.check(path, args) { return (126, "BYPASS: refused \(why)") }
+    return autoreleasepool {
         let p = Process()
         p.executableURL = URL(fileURLWithPath: path)
         p.arguments = args
@@ -126,6 +128,7 @@ enum Net {
     // password is needed (proven 18.10.2026: AX88179B on en17 above Wi-Fi, the default route moved to en17).
     @discardableResult
     static func prefer(_ iface: String) -> (ok: Bool, detail: String) {
+        if Bypass.refuse("the service order (\(iface) first)") { return (false, "BYPASS is on: the app does not touch the connection") }
         let lines = shell("/usr/sbin/networksetup", ["-listnetworkserviceorder"]).out.components(separatedBy: "\n")
         var order: [String] = [], mine: String?
         for (i, line) in lines.enumerated() {
@@ -211,6 +214,7 @@ enum Net {
 
     // networksetup answers 0 even when it fails, and says why in words; any output is a failure.
     static func join(_ ssid: String, _ iface: String) -> (ok: Bool, detail: String) {
+        if Bypass.refuse("joining the Wi-Fi \(ssid)") { return (false, "BYPASS is on: the app does not touch the connection") }
         let r = shell("/usr/sbin/networksetup", ["-setairportnetwork", iface, ssid], timeout: 40)
         let said = r.out.trimmingCharacters(in: .whitespacesAndNewlines)
         return (r.status == 0 && said.isEmpty, said.isEmpty ? "status \(r.status)" : said)
@@ -222,6 +226,7 @@ enum Net {
     }
 
     static func setWifiPower(_ iface: String, _ on: Bool) -> Bool {
+        if Bypass.refuse("the Wi-Fi power \(on ? "on" : "off")") { return false }
         shell("/usr/sbin/networksetup", ["-setairportpower", iface, on ? "on" : "off"]).status == 0
     }
 

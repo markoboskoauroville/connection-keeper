@@ -37,6 +37,7 @@ enum RouteRepair {
 
     // Off the main thread. Returns the log words of what it did, [] when nothing was missing.
     static func checkAndRepair(_ ifaces: [String]) -> [String] {
+        if Bypass.refuse("a route repair (a service off and on)") { return [] }
         lock.lock(); if busy { lock.unlock(); return [] }; busy = true; lock.unlock()
         defer { lock.lock(); busy = false; lock.unlock() }
         var said: [String] = []
@@ -62,6 +63,7 @@ enum RouteRepair {
 extension Stripe {
     func startRouteRepair() {
         func run() {
+            if Bypass.gate("route repair (every 30 s)") { return }
             let ifaces = others.filter { !Phones.isPhone($0.iface) && $0.iface != Aggregation.tunnelDevice && !$0.iface.hasPrefix("utun") }.map(\.iface)
             guard !ifaces.isEmpty else { return }
             DispatchQueue.global().async {

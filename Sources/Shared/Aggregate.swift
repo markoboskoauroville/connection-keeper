@@ -62,6 +62,7 @@ enum Aggregation {
 
     @discardableResult
     static func setMode(_ aggregate: Bool) -> [String] {
+        if aggregate, Bypass.refuse("the aggregation on") { return ["BYPASS is on: the aggregation stays off"] }
         aggregateMode = aggregate
         let domain = "gui/\(getuid())", agent = "\(domain)/\(CKAggregateLabel)"
         let plist = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/LaunchAgents/\(CKAggregateLabel).plist").path
@@ -83,6 +84,7 @@ enum Aggregation {
     // starts at login, so it loads them by hand: the keeper always, the server in aggregate mode. Returns what it loaded.
     @discardableResult
     static func ensureAgents() -> [String] {
+        if Bypass.gate("the LaunchAgents loaded") { return [] }
         let domain = "gui/\(getuid())"
         var started: [String] = []
         for label in [CKAgentLabel] + (aggregateMode ? [CKAggregateLabel] : []) {
@@ -109,6 +111,7 @@ enum Aggregation {
     // The one switch the ticks throw.
     @discardableResult
     static func apply(_ on: Bool) -> [String] {
+        if on, Bypass.refuse("the tunnel or the proxy on") { return ["BYPASS is on: nothing joined"] }
         if tunnelInstalled {
             if on { FileManager.default.createFile(atPath: tunnelFlag.path, contents: Data()) }
             else { try? FileManager.default.removeItem(at: tunnelFlag) }
@@ -147,6 +150,7 @@ enum Aggregation {
     // direct: *.local, the link-local and private ranges are bypassed.
     @discardableResult
     static func systemProxy(_ on: Bool) -> [String] {
+        if on, Bypass.refuse("macOS's SOCKS proxy on") { return ["BYPASS is on: the proxy stays off"] }
         var said: [String] = []
         for s in Net.lanServices().map(\.name) + ["Wi-Fi"] {
             let r: (status: Int32, out: String)

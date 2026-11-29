@@ -119,6 +119,7 @@ extension Stripe {
     // Green while the internet answers: aggregating, a joined line alive; otherwise the keeper's last check and a road
     // to the internet at all.
     func internetUp() -> Bool {
+        if Bypass.on { return iface != nil && bypassOnline != false }     // request 114: BYPASS's own ping
         if Aggregation.on, let a = agg { return a.lines.contains { $0.alive } }
         if let s = state, s.isFresh, s.lastCheck?.online == false { return false }
         return iface != nil

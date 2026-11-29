@@ -63,6 +63,7 @@ extension Stripe {
     @objc func pickWiresOff() { setWires(false) }
 
     func setWires(_ wires: Bool) {
+        if refusedInBypass("WIRES / WI-FI") { return }
         if wiresBusy || wires == Wires.on { return }
         wiresBusy = true
         appendLog("\(logStamp()) WIRES asked on the stripe: \(wires ? "wires only" : "Wi-Fi back")")

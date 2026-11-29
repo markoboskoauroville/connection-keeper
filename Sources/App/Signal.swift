@@ -158,6 +158,7 @@ extension Stripe {
     // Every 2 s, one adb shell a phone, off the main thread; the tag (4G / 5G) every 16 s.
     func samplePhones() {
         if phoneSampling { return }
+        if Bypass.gate("the phones' signal over adb") { return }
         phoneSampling = true
         signalTick += 1
         let round = signalTick, known = SignalHub.shared.hotspotTarget

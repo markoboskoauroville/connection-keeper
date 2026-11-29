@@ -73,6 +73,7 @@ enum Join {
 
     // The whole road. `progress` gets a few words for the status line. `detail` says which way worked or why none did.
     static func wifi(_ ssid: String, _ iface: String, progress: (String) -> Void = { _ in }) -> (ok: Bool, detail: String) {
+        if Bypass.refuse("joining the Wi-Fi \(ssid)") { return (false, "BYPASS is on: the app does not touch the connection") }
         if Net.currentSSID(iface) == ssid, Net.ipAddress(iface) != nil { return (true, "already on \(ssid)") }
         var why: [String] = []
 

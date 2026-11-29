@@ -96,6 +96,7 @@ final class TailscaleGuard {
         var n = 0
         while true {
             sleep(2)
+            if Bypass.gate("the Tailscale guard") { lastTick = Date(); continue }      // request 114: BYPASS, nothing restarted
             let now = Date()
             if now.timeIntervalSince(lastTick) > 30 { log("woke from sleep: checked in 15 s"); trigger = now.addingTimeInterval(15) }
             lastTick = now

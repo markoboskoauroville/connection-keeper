@@ -208,6 +208,7 @@ extension Stripe {
     }
 
     func startSpeedTest() {
+        if Bypass.gate("the speed test at start") { appendLog("\(logStamp()) START SPEED TEST skipped: BYPASS is on"); return }
         // v82 (request 91 brief): in NOTHING ONLY the start-up test (all lines, about 150 MB) would run over the Nothing's
         // SIM: skipped; a small check instead (three 204 answers, a few KB). A click on a line's speed still tests by hand.
         if NothingOnly.on {

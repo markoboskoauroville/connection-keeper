@@ -137,6 +137,8 @@ final class MenuDrop: NSObject {
             word(b); b.target = s; b.action = sel; b.setAccessibilityIdentifier(id)
         }
         word(bypass); bypass.target = s; bypass.action = #selector(Stripe.bypassPressed); bypass.setAccessibilityIdentifier("drop-bypass")
+        _ = fixWidth(bypass, textWidth("BYPASS OFF", .monospacedSystemFont(ofSize: 13, weight: .bold)) + 6)   // request 114: ON / OFF in one slot
+        bypass.alignment = .left
         // request 110: the first entry in a slot for its longer words, so the panel never changes width with it
         _ = fixWidth(openButton, textWidth("Connection Keeper is open: bring it forward", .monospacedSystemFont(ofSize: 13, weight: .bold)))
         word(allTest, 11)
@@ -233,7 +235,8 @@ final class MenuDrop: NSObject {
         allResult.stringValue = tw.0; allResult.textColor = tw.1; allResult.toolTip = tw.2
         allTest.isEnabled = LineSpeedTest.running == nil
         allTest.contentTintColor = allTest.isEnabled ? Ink.text : Ink.grey
-        bypass.contentTintColor = s.bypassed ? Ink.amber : Ink.grey
+        if bypass.title != s.bypassWord.title { bypass.title = s.bypassWord.title }
+        bypass.contentTintColor = Bypass.on ? Ink.amber : Ink.grey
         bypass.toolTip = s.bypassWord.toolTip
     }
 

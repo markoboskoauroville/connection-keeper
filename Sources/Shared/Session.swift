@@ -56,6 +56,7 @@ enum Session {
     // MARK: open
 
     static func open(app me: Int32 = getpid(), _ say: @escaping (String) -> Void) {
+        if Bypass.gate("the session opened (keeper, server, tunnel)") { say("SESSION not opened: BYPASS is on, the app only watches"); return }
         if !FileManager.default.fileExists(atPath: orderFile.path) {
             let o = serviceOrder()
             if !o.isEmpty { try? o.joined(separator: "\n").write(to: orderFile, atomically: true, encoding: .utf8) }

@@ -24,6 +24,7 @@ enum ServiceOrder {
     // Returns what it did, nil when the order is right already. `first`: the devices of the ticked lines (they go first);
     // dead lines go last, but only while a line with data remains.
     static func apply(first: Set<String>, dead: Set<String>) -> String? {
+        if Bypass.refuse("the service order") { return nil }
         let cur = list()
         guard !cur.isEmpty else { return nil }
         let live = cur.filter { s in s.device != nil && !dead.contains(s.device!) && Net.ipAddress(s.device!) != nil }
@@ -41,6 +42,7 @@ enum ServiceOrder {
 
 extension Stripe {
     func refreshWifiScan() {
+        if Bypass.gate("the Wi-Fi scan") { return }                       // request 114: no scan on the radio
         guard Date().timeIntervalSince(wifiScanAt) > 15 else { return }
         wifiScanAt = Date()
         DispatchQueue.global().async {

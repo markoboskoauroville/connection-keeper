@@ -294,6 +294,14 @@ final class Keeper {
         state.nextCheck = Date()
         if !once { TailscaleGuard(dry: dryRunFlag || cfg.dryRun).start() }      // v52
         while true {
+            // request 114: BYPASS on, the keeper does nothing (no check, no join, no power cycle, no command taken); it is
+            // normally not even running (BYPASS boots it out), this is the second net
+            if Bypass.gate("the keeper's checks and failover ladder") {
+                if state.phase != "bypass" { setPhase("bypass", healthy: true); log("BYPASS on: the keeper waits and does nothing") }
+                _ = KeeperCommand.take()
+                saveState(); sleep(2); continue
+            }
+            if state.phase == "bypass" { log("BYPASS off: the keeper checks again"); state.nextCheck = Date(); state.phase = "checking" }
             cfg = Config.load()
             dryRun = dryRunFlag || cfg.dryRun
             if let cmd = KeeperCommand.take() {

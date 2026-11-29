@@ -61,6 +61,7 @@ enum Phones {
     // running) and the port forwarded. A note of what was done, or nil when nothing was needed; throws its reason.
     @discardableResult
     static func ensure(_ p: Phone) -> String? {
+        if Bypass.refuse("starting ck-phone on \(p.name)") { return nil }
         if answers(p) { return nil }
         guard let adb, let bin = binary else { return "no adb or no ck-phone in the app" }
         func sh(_ cmd: String) -> String { shell(adb, ["-s", p.serial, "shell", cmd], timeout: 15).out.trimmingCharacters(in: .whitespacesAndNewlines) }

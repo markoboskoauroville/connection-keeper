@@ -35,6 +35,22 @@ final class AppShell: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
 
     // MARK: lifecycle
+    // request 113: OFF stays off at login only for a REAL login-item start (the open event says "launched as login item");
+    // until v96 any start in the first 10 minutes after boot was taken for one and quit silently. Every other start after OFF
+    // stays, in BYPASS (OnOff.atStart).
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        let ev = NSAppleEventManager.shared().currentAppleEvent
+        let loginItem = ev?.eventID == AEEventID(kAEOpenApplication)
+            && ev?.paramDescriptor(forKeyword: AEKeyword(keyAEPropData))?.enumCodeValue == OSType(keyAELaunchedAsLogInItem)
+        if OnOff.wasOff && (loginItem || CommandLine.arguments.contains("--login")) {
+            appendLog("\(logStamp()) START at login after OFF: OFF stays off, the app quits (it was in BYPASS, nothing of it in the path)")
+            offDone = true
+            NSApp.terminate(nil)
+            return
+        }
+        OnOff.offIsOver()
+    }
+
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
         showWindow()
@@ -55,6 +71,8 @@ final class AppShell: NSObject, NSApplicationDelegate, NSWindowDelegate {
             return .terminateNow
         }
         if closing { return .terminateLater }
+        // request 114: in BYPASS nothing of the app is in the path; the quit touches nothing (no service order, no agents)
+        if Bypass.on { appendLog("\(logStamp()) QUIT in BYPASS: nothing to clean, the app was only watching"); return .terminateNow }
         closing = true
         appendLog("\(logStamp()) QUIT: back to the Mac's normal connection")
         DispatchQueue.global().async {

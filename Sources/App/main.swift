@@ -158,7 +158,11 @@ final class Stripe: NSObject {
     lazy var cloudWord = word("", Ink.green, #selector(cloudPressed), id: "claude-cloud", tip: "Watches Claude Code's connection to Anthropic")
     // v84 (request 93): PING VM opens iTerm2 pinging chromium-vm over Tailscale (PingVM.swift); right-click: tailscale ping
     lazy var pingVMWord = makePingVMWord()
-    lazy var bypassWord = word("BYPASS", Ink.grey, #selector(bypassPressed), id: "bypass", tip: "BYPASS")   // request 109 (Ticks.swift)
+    lazy var bypassWord = word("BYPASS OFF", Ink.grey, #selector(bypassPressed), id: "bypass", tip: "BYPASS")   // request 114 (BypassMode.swift)
+    var bypassBusy = false
+    var bypassOnline: Bool?                     // request 114: the one ping of BYPASS (the green / red dot)
+    var bypassPingMs: Double?
+    var bypassPinging = false
     var outsideTicksWanted: [String]?       // v85/v89: the last ticks asked from outside, applied after 1.5 s quiet
     var outsideTicksGen = 0
     var tickFlash: [String: (word: String, until: Date)] = [:]   // v89: a row unticked by the same-road rule says why
@@ -407,7 +411,10 @@ final class Stripe: NSObject {
         // moved ☁, TS and PING VM by 8 pt under the mouse
         _ = fixWidth(bondWord, textWidth("⇄ FRA 8 · 888↓ STRICT", .monospacedSystemFont(ofSize: 12, weight: .bold)))
         bondWord.alignment = .left
-        let checkRow = NSStackView(views: [lights, frankfurtWord, croatiaWord, bondWord, cloudWord, tsWord, pingVMWord])
+        // request 114: BYPASS an action word of the top row, beside FRANKFURT and CROATIA, in a slot for its wider words
+        _ = fixWidth(bypassWord, textWidth("BYPASS OFF", .monospacedSystemFont(ofSize: 12, weight: .bold)) + 4)
+        bypassWord.alignment = .left
+        let checkRow = NSStackView(views: [lights, frankfurtWord, croatiaWord, bypassWord, bondWord, cloudWord, tsWord, pingVMWord])
         checkRow.orientation = .horizontal
         checkRow.spacing = 3
         checkRow.edgeInsets = NSEdgeInsets(top: 0, left: 8, bottom: 0, right: 6)
@@ -436,11 +443,6 @@ final class Stripe: NSObject {
             grip.widthAnchor.constraint(equalToConstant: 10),
             grip.heightAnchor.constraint(equalToConstant: 18),
         ])
-        // request 109: BYPASS at the right end of the top row, beside the grip
-        bypassWord.translatesAutoresizingMaskIntoConstraints = false
-        root.addSubview(bypassWord)
-        NSLayoutConstraint.activate([bypassWord.trailingAnchor.constraint(equalTo: grip.leadingAnchor, constant: -6),
-                                     bypassWord.centerYAnchor.constraint(equalTo: checkRow.centerYAnchor)])
         panel.setContentSize(column.fittingSize)
 
         if !StripePlace.restore(panel) && panel.setFrameUsingName("ConnectionKeeperStripe") { StripePlace.save(panel) }   // the v12 place, once
@@ -467,7 +469,8 @@ final class Stripe: NSObject {
             let hide = Permissions.missing.isEmpty
             if hide != self.permissions.isHidden { self.permissions.isHidden = hide; self.fit() }
         }
-        Timer.scheduledTimer(withTimeInterval: 60, repeats: true) { [weak self] _ in Hover.prune(); self?.autoData(); self?.newDay(); loadAgents(); if Wires.on { DispatchQueue.global().async { Wires.refreshShares() } } }
+        Timer.scheduledTimer(withTimeInterval: 60, repeats: true) { [weak self] _ in Hover.prune(); self?.autoData(); self?.newDay(); loadAgents(); if Wires.on, !Bypass.gate("the Wi-Fi share status") { DispatchQueue.global().async { Wires.refreshShares() } } }
+        Timer.scheduledTimer(withTimeInterval: 15, repeats: true) { [weak self] _ in self?.bypassPing() }   // request 114
         loadAgents()
         Timer.scheduledTimer(withTimeInterval: 5, repeats: true) { [weak self] _ in self?.scanLines() }
         Timer.scheduledTimer(withTimeInterval: 15, repeats: true) { [weak self] _ in self?.readRadios() }
@@ -486,8 +489,9 @@ final class Stripe: NSObject {
         // v43 (request 61, Marko 1.11.2026: "at the starting of the app, you need to do a speed test, and that speed test is
         // displayed in the status line at the bottom"): ck-net's quick test of all lines together (about 150 MB) replaces
         // speedtest.net at start; it waits 20 s for the lines to be found. A click on the speed still opens speedtest.net.
-        checkData(visible: false) {}
-        ClaudeDrops.start()      // v46 (request 65): Claude Code's drops followed while the app runs
+        if !Bypass.gate("the data balance at start") { checkData(visible: false) {} }
+        if !Bypass.gate("the Claude watcher") { ClaudeDrops.start() }      // v46 (request 65): Claude Code's drops followed while the app runs
+        bypassPing()
         DispatchQueue.main.asyncAfter(deadline: .now() + 20) { [weak self] in self?.startSpeedTest() }
         for n in [NSApplication.didBecomeActiveNotification, NSApplication.didUnhideNotification] {
             NotificationCenter.default.addObserver(forName: n, object: nil, queue: .main) { [weak self] _ in self?.restoreStripe() }
@@ -501,6 +505,7 @@ final class Stripe: NSObject {
         foldNothingOnly()
         // v84 (request 93): the speed test's RESTART from outside; opens the speed test when it is closed
         DistributedNotificationCenter.default().addObserver(forName: Notification.Name("ConnectionKeeperSpeedRestart"), object: nil, queue: .main) { _ in
+            if Bypass.gate("a speed test asked from outside") { appendLog("\(logStamp()) SPEED RESTART from outside not done: BYPASS is on"); return }
             SpeedBrowser.restartOrOpen()
         }
     }
@@ -612,6 +617,7 @@ final class Stripe: NSObject {
     // for the next start or a click, so a dead line never sends SMS after SMS).
     var dayTried = ""
     func newDay() {
+        if Bypass.gate("the day's data and speed test") { return }
         let f = DateFormatter(); f.dateFormat = "yyyy-MM-dd"
         let today = f.string(from: Date())
         if dayTried == "" { dayTried = today; return }          // the start already asked
@@ -623,6 +629,7 @@ final class Stripe: NSObject {
     }
 
     func autoData() {
+        if Bypass.gate("the data balance every few hours") { return }
         let h = DataAuto.hours
         guard h > 0, !dataBusy else { return }
         let last = (try? DataBalance.file.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate ?? .distantPast
@@ -977,6 +984,14 @@ final class Stripe: NSObject {
             failover.toolTip = s.lastFailover == nil ? nil : "\(s.lastFailoverFrom ?? "?") → \(s.lastFailoverTo ?? "?")"
             dot.color = none ? Ink.red : !s.healthy ? (check?.online == false ? Ink.red : Ink.amber) : (s.dryRun || cfg.dryRun ? Ink.amber : Ink.green)
             dot.toolTip = s.dryRun ? "keeper running in dry run: it only logs" : "keeper running, pid \(s.pid)"
+        } else if Bypass.on {
+            // request 114: no keeper in BYPASS; the ping is BYPASS's own (bypassPing), the status slot stays quiet
+            ping.title = bypassPingMs.map { String(format: "ping %3.0f ms", $0) } ?? (bypassOnline == false ? "ping ✗" : "ping —")
+            checked.stringValue = "keeper not running"
+            checked.textColor = Ink.dim
+            failover.stringValue = "no failover"
+            dot.color = bypassOnline == false ? Ink.red : Ink.green
+            dot.toolTip = "BYPASS: the app only watches"
         } else {
             ping.title = "ping —"
             checked.stringValue = "keeper not running"
@@ -1091,6 +1106,7 @@ final class Stripe: NSObject {
     // v12: a cable, a USB adapter or a phone: its service to the top of the order, the internet goes through it.
     @objc func pickDevice(_ item: NSMenuItem) {
         guard let iface = item.representedObject as? String else { return }
+        if refusedInBypass("a switch to \(Net.displayName(iface))") { return }
         let name = Net.displayName(iface)
         let r = Net.prefer(iface)
         appendLog("\(logStamp()) MANUAL switch to \(name) (\(iface)) from the stripe: " + (r.ok ? "done, \(r.detail)" : "FAILED: \(r.detail)"))
@@ -1101,6 +1117,7 @@ final class Stripe: NSObject {
 
     @objc func pick(_ item: NSMenuItem) {
         guard let name = item.representedObject as? String else { return }
+        if refusedInBypass("a switch to the Wi-Fi \(name)") { return }
         if Config.load().dryRun { show("dry run: would join \(name)", Ink.amber, for: 20); return }
         let iface = Net.wifiInterface() ?? "en0"
         Net.prefer(iface)                                   // v12: Wi-Fi above a cable, so the internet follows the pick
@@ -1220,6 +1237,12 @@ final class Stripe: NSObject {
         fit()
         appendLog("\(logStamp()) RESCAN pressed")
         scanLines()
+        // request 114: in BYPASS the stripe only looks again itself (no adb, no server)
+        if Bypass.gate("the rescan's adb and server") {
+            rescan.contentTintColor = Ink.text
+            show("RESCANNED ✓ (BYPASS: the stripe looked again, nothing else)", Ink.green, for: 8)
+            return
+        }
         let aggregating = Aggregation.aggregateMode
         DispatchQueue.global().async {
             // v81 (request 89): adb looked at again first (start-server, reconnect offline, stale entries dropped), so a
@@ -1300,14 +1323,26 @@ let app = NSApplication.shared
 // request 110/111 (24.11.2026): App Nap stopped the stripe's timers and held back the distributed notifications (ticks,
 // rescan, the download line) for minutes while the display slept; a network monitor must keep running
 let ckNoNap = ProcessInfo.processInfo.beginActivity(options: .userInitiatedAllowingIdleSystemSleep, reason: "Connection Keeper watches the lines")
-if !OnOff.atStart(login: CommandLine.arguments.contains("--login") || (ProcessInfo.processInfo.systemUptime < 600 && !CommandLine.arguments.contains("--selftest"))) { exit(0) }   // v39: OFF stays off at login
+// request 113 (29.11.2026, "I cannot run it"): every start says so in the log first, so a start is never without a trace.
+// Until v96 a start within 10 minutes of booting the Mac counted as a login start, and after OFF a login start quit at once,
+// silently (exit 0, no window, no line): the Mac had been up for 9 minutes when he started it from the star. Now the only
+// quit is a real login-item start after OFF (AppShell, the open event's "launched as login item"); every other start after
+// OFF comes up in BYPASS (nothing of the app in the path) instead of turning the aggregation back on by itself.
+let ckArgs = CommandLine.arguments
+let ckSelftestBypass = ckArgs.contains("--selftest-bypass")
+appendLog("\(logStamp()) START app v\(CKVersion), pid \(getpid()), Mac up \(Int(ProcessInfo.processInfo.systemUptime / 60)) min" +
+          (ckArgs.count > 1 ? ", " + ckArgs.dropFirst().joined(separator: " ") : "") + (Bypass.on ? ", BYPASS on (kept from before)" : ""))
+if ckSelftestBypass { Bypass.recordCommands = true; Bypass.write(aggregate: false, how: "--selftest-bypass") }
+OnOff.atStart()
+if ckArgs.contains("--bypass") && !Bypass.on { Bypass.write(aggregate: Aggregation.aggregateMode, how: "started with --bypass") }
 app.setActivationPolicy(.regular)                  // v73 (request 86): a Dock icon, ⌘-Tab, a main menu
 let stripe = Stripe()
+if Bypass.on { stripe.enterBypass(how: Bypass.saved()?.how ?? "at start", quiet: true) }   // the clean-up again: nothing left in the path
 stripe.lights.isHidden = true                       // the system's own traffic lights replace the drawn ones
 AppShell.shared.install(on: app)
 let atLogin = CommandLine.arguments.contains("--login")
 if !CommandLine.arguments.contains("--selftest") {
-    // v73 (request 87): open = Frankfurt; the session's order never leaves the Mac without a road
+    // v73 (request 87): open = Frankfurt; the session's order never leaves the Mac without a road (request 114: not in BYPASS)
     DispatchQueue.global().async { Session.open { appendLog("\(logStamp()) \($0)") } }
     if atLogin && !WindowPrefs.openAtLogin { MenuBarPrefs.stripeHidden = true; stripe.panel.orderOut(nil) }
 }
@@ -1316,7 +1351,8 @@ if CommandLine.arguments.contains("--check-data") { stripe.checkDataByHand() }  
 if CommandLine.arguments.contains("--rescan") { stripe.rescanNow() }             // v32: the same as ⟳
 // v55: `--selftest` builds the whole stripe, lays it out, lets the timers run for 4 s and exits 0 (CI runs it; a crash in
 // Stripe.init, like the v54 constraint without a common ancestor, fails the workflow instead of shipping).
-if !CommandLine.arguments.contains("--selftest") { MenuBarPlace.registerLogin(); Updater.checkAtStart() }   // v62: asks to update at start
+if !CommandLine.arguments.contains("--selftest") && !ckSelftestBypass { MenuBarPlace.registerLogin(); Updater.checkAtStart() }   // v62: asks to update at start
+if ckSelftestBypass { BypassSelftest.run(stripe) }
 if CommandLine.arguments.contains("--selftest") {
     stripe.panel.orderOut(nil)
     stripe.fit(); stripe.layoutLines()
