@@ -227,7 +227,7 @@ enum Net {
 
     static func setWifiPower(_ iface: String, _ on: Bool) -> Bool {
         if Bypass.refuse("the Wi-Fi power \(on ? "on" : "off")") { return false }
-        shell("/usr/sbin/networksetup", ["-setairportpower", iface, on ? "on" : "off"]).status == 0
+        return shell("/usr/sbin/networksetup", ["-setairportpower", iface, on ? "on" : "off"]).status == 0
     }
 
     // ping first; a blocked ping is not an outage, so an HTTP probe decides before "offline".
