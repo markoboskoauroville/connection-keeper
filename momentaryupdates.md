@@ -964,13 +964,13 @@ What it means (the coordinator's brief, 01:45): the Mac's own traffic stays on a
 
 > Please fix my connection keeper. First, I cannot run it for some reason. Now it's so in bugs that it cannot even run.
 
-**Status:** saved first; building in v97. (112 is the CROATIA balancer on the unfinished branch test-mode.)
+**Status 29.11.2026:** built in v97. The cause: a start within 10 minutes of boot counted as a login start and, after OFF (27.11), quit silently. Now every start logs START, only a real login-item start after OFF quits, any other start after OFF comes up in BYPASS. (112 is the CROATIA balancer on the unfinished branch test-mode.)
 
 ## 29.11.2026, request 114 (BYPASS at the top as an action button: the app a pure internet monitor)
 
 > And second of all, you need to put bypass button at the top as action button. When there is a bypass, this application doesn't do anything with connection, but I can keep my connection speed running in the menu bar so I can see Internet monitoring basically only.
 
-**Status:** saved first; building in v97.
+**Status 29.11.2026:** built in v97. BYPASS ON / OFF in the top row beside FRANKFURT and CROATIA (fixed slot) and in the drop-down; while on, nothing of the app touches the connection (every timer gated, the path-changing functions and commands refused), the speed and the green / red dot stay. Survives restarts; `--bypass` starts straight into it. See TAKEOVER v97.
 
 ## 29.11.2026, request 115 (the edits nobody pushed: build them in if they work)
 
@@ -978,4 +978,4 @@ What it means (the coordinator's brief, 01:45): the Mac's own traffic stays on a
 
 What they are: uncommitted edits found in the checkout on 29.11.2026, from another session. (1) ck-aggregate keeps the Mac's Wi-Fi out of the internet lines while it is joined to a video transmitter's own local network (SSIDs beginning Accsoon_, CineView_, CineEye_). (2) Comments in Ports.swift that change AbletonOSC's port from 11001 to 11011.
 
-**Status:** saved first; assessed and built (or kept as a patch) in v97.
+**Status 29.11.2026:** (1) built in v97 as its own commit, checked by six cases in the same-line selftest. (2) not built: comments only and against MANTRA_MANIFEST ports.md (11001 is AbletonOSC's real answer port); kept as docs/patches/ports-11011-comments-NOT-BUILT.patch.

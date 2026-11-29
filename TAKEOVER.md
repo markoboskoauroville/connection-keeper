@@ -1,3 +1,49 @@
+**29.11.2026, v97 (requests 113-115): the app starts again; BYPASS at the top makes it a pure monitor; the CineView Wi-Fi rule.**
+WHY IT COULD NOT RUN (113): `OnOff.atStart(login:)` took any start within 10 minutes of the Mac booting (`systemUptime < 600`)
+for a login start, and after OFF (`offByHand` = 1 in the app's defaults since OFF on 27.11.2026 15:12:48) a login start
+quit at once with exit 0: no window, no log line. Seen 29.11.2026 08:22: the Mac up 9 min 58 s, the v96 executable run by
+hand exited 0 in under a second, nothing in the log. (After 10 minutes it would have started and, with resumeAggregate = 1
+and session-mode "aggregate", turned the aggregation back on by itself.) v97: every start logs "START app vN ..." first;
+the only quit is a REAL login-item start after OFF (AppShell.applicationDidFinishLaunching reads the open event's
+keyAELaunchedAsLogInItem, or `--login`); every other start after OFF comes up in BYPASS. Nothing was changed by hand in
+his state files: v97's first start turns his OFF into BYPASS by itself (bypass file written, offByHand cleared).
+BYPASS (114): BYPASS ON (amber) / BYPASS OFF (grey) in the top row right after FRANKFURT / CROATIA, a fixed slot for "BYPASS
+OFF" so nothing moves; the same switch in the menu-bar drop-down (fixed slot too); v96's word beside the grip is gone.
+One file, ~/Library/Application Support/connection-keeper/bypass (JSON: aggregate = the mode to come back to, since, how),
+is the switch for all processes (Sources/Shared/Bypass.swift). Three nets:
+(1) gates, each a `Bypass.gate("name")` that returns at once: in the stripe the session open at start (keeper, server,
+tunnel), the LaunchAgents loaded (start + every 60 s), route repair (10 s + every 30 s), the health probe (curl through
+each line + the service order; 6 s + every 20 s), the data balance at start and every few hours, the day's data and speed
+test, the speed test at start (20 s), the speed test asked from outside, phones over adb in the 5 s scan (no ck-phone, no
+forwards, no hotspot learning), the phones' 4G/5G reading (15 s) and their signal over adb (2 s), the Wi-Fi scan, the
+Wi-Fi share status (WIRES), the Claude watcher (ck-claude), the rescan's adb and server part, ticks applied (his clicks and
+ConnectionKeeperTicks / Choose / NothingOnly from outside: refused and said, the kept ticks not overwritten), and the clicks
+that switch the path (MAC / AGGREGATE / BOTH, a connection or Wi-Fi picked in the connection menu, 4G/5G, WIRES/WI-FI, the
+mode); in connection-keeperd its check / failover ladder loop and the Tailscale guard; in ck-aggregate `serve` waits
+without serving while bypassed (launchd keeps it alive). (2) The path-changing functions refuse by themselves:
+Aggregation.apply(true) / setMode(true) / systemProxy(true) / ensureAgents, Session.open, Join.wifi, Net.join, Net.prefer,
+Net.setWifiPower, Phones.ensure, ServiceOrder.apply, RouteRepair.checkAndRepair. (3) shell() refuses networksetup other than
+-get/-list/-print (and the SOCKS proxy OFF), launchctl other than print/list/bootout/disable, adb other than devices,
+pkill and forward --remove, route other than get/monitor, ifconfig with arguments, ipconfig set, sudo, ck-wires; each refusal
+logged once ("BYPASS refused ..."). Stays alive: the byte counters (live speed in the window and the menu bar), one ping to
+1.1.1.1 every 15 s (the green / red dot: internetUp() in BYPASS = a default route and that ping), the per-line ping in the
+scan, Wi-Fi RSSI, the cable's link speed, the Download Monitor poll (127.0.0.1:8833), the updater, and what he clicks that
+only measures (speedtest.net, HEALTH, a row's TEST, the data balance, the bond check, FRANKFURT / CROATIA which only write
+bond.json for later). Entering (Stripe.enterBypass): the file first, then OFF's clean-up without quitting: the tunnel flag
+off and its fall waited for, macOS's SOCKS proxy off, the aggregation server and the keeper booted out AND disabled (not
+loaded at login), ck-phone stopped and its forwards removed, the passing files and app-lease.json removed. The ticks, the ↓
+line, the way and the service order are untouched. Leaving: the file removed, session-mode = the kept mode, Session.open
+(what a normal start does). Quit in BYPASS touches nothing. `--bypass` starts straight into it; the file survives restarts
+and updates. CI: `Connection Keeper --selftest-bypass` (step "BYPASS self-test"): 25 s in BYPASS with every timer, then a
+tick and an AGGREGATE click, then nets 2 and 3 called on purpose; fails if any of 11 gates was not reached, if anything else
+was refused, or if the flag / mode was set; prints every command run.
+THE UNPUSHED EDITS (115, Marko: "If they are working, please build them in"): (1) ck-aggregate keeps the Mac's Wi-Fi out of
+the internet lines while it is joined to a video transmitter's own network (SSID prefix accsoon_, cineview_, cineeye_, any
+case; reason "LOCAL DEVICE"): complete, built in as its own commit, 6 cases added to `sameline-selftest`. (2) Comments in
+Ports.swift changing AbletonOSC's port 11001 to 11011: comments only, and against MANTRA_MANIFEST ports.md (11001 is the
+real one): not built in, kept as docs/patches/ports-11011-comments-NOT-BUILT.patch.
+The tunnel helper is unchanged (its v111 fix still waits for `sudo ./tunnel.sh install`). Branch test-mode untouched.
+
 **24.11.2026 03:00, STATE AT THE CLOSE OF SESSION mac4_23-11 (read this first).** Installed on the Mac: v95. Released, NOT installed:
 v96 (BYPASS, pulsating fix, route self-repair, App Nap); the updater offers it at start. The fixed tunnel helper waits for Marko's
 `sudo ./tunnel.sh install`. Branch **test-mode** (pushed, NOT on main, its worker was stopped mid-work on Marko's word): the TEST

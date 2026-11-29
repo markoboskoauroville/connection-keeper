@@ -2,6 +2,18 @@
 
 ## The decisions
 
+- **A start must never end without a word (v97, 29.11.2026).** v39 decided "OFF stays off at login" and guessed a login
+  start from the clock: a start in the first 10 minutes after boot. Marko reboots and starts the app from the star within
+  minutes, so after one OFF (27.11.2026) every start quit with exit 0, no window and no log line, and he read it as "so in
+  bugs that it cannot even run" (29.11.2026, Mac up 9 min 58 s). Lessons: never infer "login" from uptime, ask the open
+  event (keyAELaunchedAsLogInItem); log START before any decision to quit; a start after OFF must not turn the network back
+  on by itself either (v96 would have, after the 10 minutes): it comes up in BYPASS, a monitor, and one press brings back
+  the kept mode.
+- **BYPASS is a file every process reads, and three nets (v97).** A switch kept only in the stripe (v96: "no tick") left
+  the keeper's ladder, the route repair, the health probe's service order, the adb phone servers and the start's speed
+  test running. A gate at each timer is the first net; refusals in the path-changing functions the second; shell() refusing
+  network-changing commands the third, so a path nobody remembered still cannot act. CI proves it (--selftest-bypass).
+
 - **"It raises itself" was a move, not a restore (v81, 14.11.2026).** A minimized v80 stayed in the Dock for 3+ minutes and a
   pyobjc test showed setContentSize/setFrameOrigin do not deminiaturize a window. The stripe's keepOnScreen(), called on every
   size change, put a window he had placed low back inside the display. Respect his place: only the title bar must be reachable.
