@@ -174,6 +174,14 @@ enum Net {
         return nil
     }
 
+    // request 115 (29.11.2026): the Wi-Fi of a video transmitter (Accsoon CineView, CineEye) is a local device network with
+    // no internet behind it; ck-aggregate never takes it as a line
+    static func isLocalOnlySSID(_ ssid: String?) -> Bool {
+        guard let ssid else { return false }
+        let name = ssid.lowercased()
+        return ["accsoon_", "cineview_", "cineeye_"].contains { name.hasPrefix($0) }
+    }
+
     static func ipAddress(_ iface: String) -> String? {
         let r = shell("/usr/sbin/ipconfig", ["getifaddr", iface], timeout: 5)
         let ip = r.out.trimmingCharacters(in: .whitespacesAndNewlines)

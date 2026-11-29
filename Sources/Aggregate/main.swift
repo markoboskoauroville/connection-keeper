@@ -102,6 +102,13 @@ func sameLineSelftest() -> Never {
         ("cellular twins with no address known and no owner: two lines", phone("A142X", ip: nil).simTwin(hotspot("Something", ip: nil), owners: [:]), false),
         ("the UDP road (twins off): the phone's hotspot stays beside the phone",
          phone("A142X", ip: "31.217.5.94").sameLine(hotspot("Something", ip: "31.217.5.94"), twins: false), false),
+        // request 115 (29.11.2026): a video transmitter's own Wi-Fi is a local device, never an internet line
+        ("Accsoon_CV-1234 is a local-only device network", Net.isLocalOnlySSID("Accsoon_CV-1234"), true),
+        ("CINEVIEW_NANO (any case) is a local-only device network", Net.isLocalOnlySSID("CINEVIEW_NANO"), true),
+        ("CineEye_5G is a local-only device network", Net.isLocalOnlySSID("CineEye_5G"), true),
+        ("Something (a phone hotspot) is an internet network", Net.isLocalOnlySSID("Something"), false),
+        ("mantra (the house Wi-Fi) is an internet network", Net.isLocalOnlySSID("mantra"), false),
+        ("no SSID is not a device network", Net.isLocalOnlySSID(nil), false),
     ]
     var bad = 0
     for (what, got, want) in cases {
@@ -144,17 +151,26 @@ enum Lines {
         let ticked = anyLine ? [] : Set(Aggregation.joinable)
         var found: [Uplink] = [], refused: [(Uplink, Uplink)] = []
         for i in Net.activeInterfaces() {
+            let ssid = Net.currentSSID(i)
+            if i == wifi, Net.isLocalOnlySSID(ssid) {
+                if Uplink.reasons[i] != "LOCAL DEVICE" {
+                    log("\(ssid ?? "?") (\(i)): a local-only video device network, kept out of internet uplinks")
+                    Uplink.reasons[i] = "LOCAL DEVICE"
+                }
+                continue
+            }
+            if i == wifi, Uplink.reasons[i] == "LOCAL DEVICE" { Uplink.reasons[i] = nil }
             // v87 (request 96, Marko 16.11.2026: "when I add something, like for example, hotspot on my Nothing Phone, it's
             // not registered and aggregated"): the Mac's Wi-Fi on a phone's hotspot is a line of its own (that phone's SIM,
             // a different road from the cable's router), joined without a tick; v81 had refused it.
-            let hot = i == wifi && CableOnly.isPhoneHotspot(Net.currentSSID(i))
+            let hot = i == wifi && CableOnly.isPhoneHotspot(ssid)
             // v89 (request 97): the ticks decide alone; a phone hotspot is a line only when it is ticked (v87 joined it without one)
             guard ticked.isEmpty || ticked.contains(Net.displayName(i)), let gw = gateway(i) else { continue }
             if hot, Uplink.reasons[i] != "PHONE HOTSPOT JOINED" { log("\(Net.currentSSID(i) ?? "?") (\(i)): a phone hotspot, joined as a line of its own (its SIM)"); Uplink.reasons[i] = "PHONE HOTSPOT JOINED" }
             if !hot, Uplink.reasons[i] == "PHONE HOTSPOT JOINED" { Uplink.reasons[i] = nil }
             let u = Uplink(iface: i, name: Net.displayName(i), gateway: gw, gatewayMAC: gatewayMAC(gw, i), publicIP: publicIP(i) ?? known[i])
             u.cellular = hot                                   // a phone's own radio: never "the same line" by carrier NAT
-            if hot { u.ssid = Net.currentSSID(i) }             // v91: matched to the phone that owns it (sameLine)
+            if hot { u.ssid = ssid }                            // v91: matched to the phone that owns it (sameLine)
             found.append(u)
         }
         // v17 (request 36): every phone on a USB cable with its server answering is a line of its own.
