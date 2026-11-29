@@ -43,6 +43,16 @@ case; reason "LOCAL DEVICE"): complete, built in as its own commit, 6 cases adde
 Ports.swift changing AbletonOSC's port 11001 to 11011: comments only, and against MANTRA_MANIFEST ports.md (11001 is the
 real one): not built in, kept as docs/patches/ports-11011-comments-NOT-BUILT.patch.
 The tunnel helper is unchanged (its v111 fix still waits for `sudo ./tunnel.sh install`). Branch test-mode untouched.
+CI run 46238702347 green (BYPASS self-test PASS: 13 gates reached in 25 s, only the four refusals made on purpose; the 141
+commands run were reads, the clean-up's launchctl bootout/disable, and pings; same-line 14 cases PASS), v97 Latest
+(46238580919 before it was red: setWifiPower lost its implicit return). INSTALLED 29.11.2026 08:47: release zip, signed Mantra
+Apps per helper, v96 moved aside, ditto, `open ... --args --bypass`. Seen: START v97 logged; "START after OFF: in BYPASS"
+(the bypass file says aggregate: true, so BYPASS brings back Something's aggregation); SESSION not opened; the keeper and the
+server disabled and not loaded; Pixel 7 ck-phone stopped; nothing on :8857; SOCKSEnable 0; default routes unchanged (en0
+10.165.159.110, Tailscale's utun2); curl 1.1.1.1 answers before and after; in the next 4 minutes one log line only ("START
+SPEED TEST skipped"). The window on screen with BYPASS ON amber in the top row; the menu bar shows the dot and both speeds.
+Known small thing: Phones.list asks a phone `getprop ro.product.manufacturer`, which net 3 refuses in BYPASS (a read; logged
+once at start, harmless: allow `adb shell getprop` and `dumpsys` reads in the next version).
 
 **24.11.2026 03:00, STATE AT THE CLOSE OF SESSION mac4_23-11 (read this first).** Installed on the Mac: v95. Released, NOT installed:
 v96 (BYPASS, pulsating fix, route self-repair, App Nap); the updater offers it at start. The fixed tunnel helper waits for Marko's
