@@ -100,24 +100,34 @@ extension Stripe {
         // two five-segment meters as Little Snitch draws them, download (arrow down, green, filling from the top) and
         // upload (arrow up, red, filling from the bottom), one segment per decade of Mbit/s (0.01, 0.1, 1, 10, 100).
         // No internet: both meters dark and a red cross over them. Amber download while NOTHING ONLY runs on fallback.
-        let meter: CGFloat = 16, gap: CGFloat = 5, h: CGFloat = 22, pad: CGFloat = 5    // pad: room for the pipes (kit menubar-hover)
-        let img = NSImage(size: NSSize(width: pad + meter + gap + textW + pad, height: h), flipped: false) { r in
+        let meter: CGFloat = 17, gap: CGFloat = 5, h: CGFloat = 22, pad: CGFloat = 5    // pad: room for the pipes (kit menubar-hover)
+        let width = pad + meter + gap + textW + pad
+        // v99 (Marko 5.12.2026: "the icons up and down are not exactly the same [as Little Snitch], please fix it"): drawn in
+        // a plain subview of the button, as Claude Control draws its band, because a button image is shown dimmed by macOS
+        // on this menu bar while Little Snitch's own view stays bright
+        let view: MenuBarDrawing
+        if let v = b.subviews.compactMap({ $0 as? MenuBarDrawing }).first { view = v } else {
+            view = MenuBarDrawing(frame: .zero); b.addSubview(view)
+        }
+        view.paint = { [weak self, weak b] r in
+            guard let self, let b else { return }
             b.effectiveAppearance.performAsCurrentDrawingAppearance {
                 HoverCard.drawPipes(in: r)
                 NSGraphicsContext.current?.cgContext.translateBy(x: pad, y: 0)
                 let online = self.internetUp()
                 let fallback = NothingOnly.state?.hasPrefix("standby") == true
                 MeterIcon.draw(down: online ? down : nil, up: online ? up : nil, height: h,
-                               downColor: fallback ? Ink.amber : Ink.green, upColor: Ink.red, crossed: !online)
+                               downColor: fallback ? Ink.amber : MeterIcon.green, upColor: MeterIcon.red, crossed: !online)
                 let style = NSMutableParagraphStyle(); style.alignment = .right
-                let attrs: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: NSColor.labelColor, .paragraphStyle: style]
+                let attrs: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: NSColor.white, .paragraphStyle: style]
                 (lines[0] as NSString).draw(in: NSRect(x: meter + gap, y: h / 2 - 1, width: textW, height: 11), withAttributes: attrs)
                 (lines[1] as NSString).draw(in: NSRect(x: meter + gap, y: 1, width: textW, height: 11), withAttributes: attrs)
             }
-            return true
         }
-        img.isTemplate = false
-        b.image = img
+        b.image = nil
+        menuItem?.length = width
+        view.frame = NSRect(x: 0, y: (b.bounds.height - h) / 2, width: width, height: h)
+        view.needsDisplay = true
         b.title = ""
     }
 
@@ -233,34 +243,37 @@ enum MenuBarPlace {
 // column fills toward. Download on the left (arrow at the bottom, lit from the top), upload on the right (arrow on top,
 // lit from the bottom). A lit bar per decade: > 0.01, 0.1, 1, 10, 100 Mbit/s.
 enum MeterIcon {
+    // measured from Little Snitch's item on this Mac (5.12.2026): 4 bars per column, 7 pt wide, 3 pt high, 1 pt apart,
+    // a grey arrow at the end each column fills toward; lit green (download) and red (upload) at full strength, the rest grey
+    static let green = NSColor(srgbRed: 0.36, green: 0.75, blue: 0.13, alpha: 1)
+    static let red = NSColor(srgbRed: 1.0, green: 0.27, blue: 0.27, alpha: 1)
+    static let grey = NSColor(white: 0.24, alpha: 1)
     static func level(_ bytesPerSecond: Double?) -> Int {
         guard let b = bytesPerSecond, b > 0 else { return 0 }
         let m = b * 8 / 1_000_000
-        return [0.01, 0.1, 1, 10, 100].filter { m >= $0 }.count
+        return [0.01, 0.1, 1, 10].filter { m >= $0 }.count
     }
     static func draw(down: Double?, up: Double?, height h: CGFloat, downColor: NSColor, upColor: NSColor, crossed: Bool) {
-        let colW: CGFloat = 6, colGap: CGFloat = 4, barH: CGFloat = 2, barGap: CGFloat = 1, arrowH: CGFloat = 3.5
-        let bars = 5
+        let colW: CGFloat = 7, colGap: CGFloat = 3, barH: CGFloat = 3, barGap: CGFloat = 1, arrowH: CGFloat = 3
+        let bars = 4
         let stackH = CGFloat(bars) * barH + CGFloat(bars - 1) * barGap
-        let total = stackH + 1.5 + arrowH
+        let total = stackH + 1 + arrowH
         let y0 = (h - total) / 2                                   // bottom of the whole drawing (unflipped)
-        let dim = NSColor.labelColor.withAlphaComponent(0.25)
         func column(x: CGFloat, lit: Int, color: NSColor, arrowDown: Bool) {
-            // arrowDown: arrow at the bottom, bars above it, lit from the TOP; else arrow on top, bars below, lit from the BOTTOM
-            let barsBottom = arrowDown ? y0 + arrowH + 1.5 : y0
+            let barsBottom = arrowDown ? y0 + arrowH + 1 : y0
             for i in 0..<bars {                                   // i = 0 is the bottom bar
                 let on = arrowDown ? i >= bars - lit : i < lit
-                (on ? color.withAlphaComponent(0.9) : dim).setFill()
-                NSBezierPath(rect: NSRect(x: x, y: barsBottom + CGFloat(i) * (barH + barGap), width: colW, height: barH)).fill()
+                (on ? color : grey).setFill()
+                NSRect(x: x, y: barsBottom + CGFloat(i) * (barH + barGap), width: colW, height: barH).fill()
             }
             let a = NSBezierPath()
             if arrowDown {
-                a.move(to: NSPoint(x: x, y: y0 + arrowH)); a.line(to: NSPoint(x: x + colW, y: y0 + arrowH)); a.line(to: NSPoint(x: x + colW / 2, y: y0))
+                a.move(to: NSPoint(x: x + 1, y: y0 + arrowH)); a.line(to: NSPoint(x: x + colW - 1, y: y0 + arrowH)); a.line(to: NSPoint(x: x + colW / 2, y: y0))
             } else {
-                let t = y0 + stackH + 1.5
-                a.move(to: NSPoint(x: x, y: t)); a.line(to: NSPoint(x: x + colW, y: t)); a.line(to: NSPoint(x: x + colW / 2, y: t + arrowH))
+                let t = y0 + stackH + 1
+                a.move(to: NSPoint(x: x + 1, y: t)); a.line(to: NSPoint(x: x + colW - 1, y: t)); a.line(to: NSPoint(x: x + colW / 2, y: t + arrowH))
             }
-            a.close(); NSColor.labelColor.withAlphaComponent(0.55).setFill(); a.fill()
+            a.close(); grey.setFill(); a.fill()
         }
         column(x: 0, lit: crossed ? 0 : level(down), color: downColor, arrowDown: true)
         column(x: colW + colGap, lit: crossed ? 0 : level(up), color: upColor, arrowDown: false)
@@ -268,7 +281,14 @@ enum MeterIcon {
             let w = colW * 2 + colGap, c = NSBezierPath()
             c.move(to: NSPoint(x: 0, y: y0)); c.line(to: NSPoint(x: w, y: y0 + total))
             c.move(to: NSPoint(x: 0, y: y0 + total)); c.line(to: NSPoint(x: w, y: y0))
-            c.lineWidth = 2; c.lineCapStyle = .round; Ink.red.setStroke(); c.stroke()
+            c.lineWidth = 2; c.lineCapStyle = .round; red.setStroke(); c.stroke()
         }
     }
+}
+
+/// v99: the menu-bar drawing as a view (clicks go through to the button)
+final class MenuBarDrawing: NSView {
+    var paint: ((NSRect) -> Void)?
+    override func hitTest(_ p: NSPoint) -> NSView? { nil }
+    override func draw(_ r: NSRect) { paint?(bounds) }
 }
