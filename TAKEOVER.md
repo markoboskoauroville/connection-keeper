@@ -1,3 +1,5 @@
+**5.12.2026, v100: the BYPASS watch stops crying wolf.** One lost ping to 1.1.1.1 was logged as "the internet does not answer" and drawn as the red cross in the menu bar; the hotspot loses about 1 ping in 40, so the Mac looked like it went on and offline every few minutes while a 2-second independent probe (1.1.1.1, 8.8.8.8, DNS, HTTPS) never failed and the Wi-Fi never dropped. v100 (Sources/App/BypassMode.swift bypassPing / bypassHop): a lost ping asks 8.8.8.8 and the HTTP probe; only all silent twice in a row (5 s apart) is "BYPASS watch: OUTAGE since ..." with the interface and the hop (no default route / the gateway silent / past the gateway), and "answers again after about N s" when it ends; lone losses become one line an hour. LESSONS, first entry.
+
 **29.11.2026, v97 (requests 113-115): the app starts again; BYPASS at the top makes it a pure monitor; the CineView Wi-Fi rule.**
 WHY IT COULD NOT RUN (113): `OnOff.atStart(login:)` took any start within 10 minutes of the Mac booting (`systemUptime < 600`)
 for a login start, and after OFF (`offByHand` = 1 in the app's defaults since OFF on 27.11.2026 15:12:48) a login start

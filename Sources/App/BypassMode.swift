@@ -56,6 +56,7 @@ extension Stripe {
             DispatchQueue.main.async {
                 self.bypassBusy = false
                 self.bypassOnline = nil
+                self.bypassMisses = 0; self.bypassDownSince = nil
                 ClaudeDrops.start()
                 self.showBypass(); self.scanLines(); self.layoutLines()
             }
@@ -109,22 +110,85 @@ extension Stripe {
     }
 
     // The one probe that stays in BYPASS (the green / red dot): one ping to 1.1.1.1 over the Mac's own route, every 15 s.
+    // v100 (5.12.2026, "my connection is coming on and offline"): v97-v99 called ONE lost ping an outage, and the menu bar
+    // showed the red cross for it. Measured 5.12.2026 10:20: the watch said "does not answer" while an independent probe
+    // every 2 s (1.1.1.1, 8.8.8.8, DNS, HTTPS) answered every time, the Wi-Fi associated, the DHCP lease bound; the hotspot
+    // loses about 1 ping in 40. LESSONS "Ping and HTTP, not ping alone" now holds here too:
+    //  - a lost ping asks a second opinion at once (2 pings to 8.8.8.8, then the HTTP probe); if either answers, the
+    //    internet is up and the loss is only counted (one line an hour);
+    //  - only when all three are silent is it a miss; a miss re-checks in 5 s; two misses in a row are an OUTAGE, logged
+    //    with the interface and the hop that broke (no default route / the gateway silent / past the gateway), and its
+    //    length when it ends. Only a confirmed outage turns the dot and the menu bar red.
     func bypassPing() {
         guard Bypass.on, !bypassPinging else { return }
         bypassPinging = true
+        let httpURL = Config.load().httpProbe
         DispatchQueue.global().async {
             let r = shell("/sbin/ping", ["-c", "1", "-t", "3", "1.1.1.1"], timeout: 6)
             var ms: Double?
             if r.status == 0, let m = r.out.range(of: #"time=([0-9.]+)"#, options: .regularExpression) { ms = Double(r.out[m].dropFirst(5)) }
+            var up = ms != nil, lone = false, hop = ""
+            if !up {
+                up = shell("/sbin/ping", ["-c", "2", "-i", "0.5", "-t", "3", "8.8.8.8"], timeout: 6).status == 0
+                    || Net.http(httpURL) == true
+                lone = up
+                if !up { hop = Stripe.bypassHop() }
+            }
             DispatchQueue.main.async {
                 self.bypassPinging = false
                 guard Bypass.on else { return }
                 let was = self.bypassOnline
-                self.bypassOnline = ms != nil
-                self.bypassPingMs = ms
-                if was != nil, was != self.bypassOnline { appendLog("\(logStamp()) BYPASS watch: the internet \(ms != nil ? "answers again" : "does not answer") (ping 1.1.1.1)") }
+                if lone { self.bypassLoneLosses += 1 }
+                if up {
+                    self.bypassMisses = 0
+                    if was == false {
+                        let secs = self.bypassDownSince.map { Int(Date().timeIntervalSince($0)) } ?? 0
+                        appendLog("\(logStamp()) BYPASS watch: the internet answers again after about \(secs) s (it broke: \(self.bypassDownHop))")
+                    }
+                    self.bypassOnline = true
+                    self.bypassPingMs = ms
+                    self.bypassDownSince = nil
+                } else {
+                    self.bypassMisses += 1
+                    if self.bypassMisses == 1 {
+                        self.bypassDownSince = Date().addingTimeInterval(-3)
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 5) { [weak self] in self?.bypassPing() }
+                    } else if was != false {
+                        self.bypassOnline = false
+                        self.bypassPingMs = nil
+                        self.bypassDownHop = hop
+                        let since = self.bypassDownSince.map { DateFormatter.localizedString(from: $0, dateStyle: .none, timeStyle: .medium) } ?? "?"
+                        appendLog("\(logStamp()) BYPASS watch: OUTAGE since \(since): 1.1.1.1, 8.8.8.8 and the HTTP probe silent twice in a row; \(hop)")
+                    }
+                }
+                if Date().timeIntervalSince(self.bypassLossHour) >= 3600 {
+                    if self.bypassLoneLosses > 0 {
+                        appendLog("\(logStamp()) BYPASS watch: \(self.bypassLoneLosses) lone lost ping(s) to 1.1.1.1 in the last hour; 8.8.8.8 or HTTP answered each time (not outages)")
+                    }
+                    self.bypassLoneLosses = 0
+                    self.bypassLossHour = Date()
+                }
             }
         }
+    }
+
+    // v100: where a confirmed outage broke, in words: the interface under the default route, its gateway, and whether the
+    // gateway (the hotspot phone, the router) still answers. Read-only commands only (route get, ping): allowed in BYPASS.
+    static func bypassHop() -> String {
+        let out = shell("/sbin/route", ["-n", "get", "default"], timeout: 5).out
+        var iface: String?, gw: String?
+        for line in out.components(separatedBy: "\n") {
+            let t = line.trimmingCharacters(in: .whitespaces)
+            if t.hasPrefix("interface:") { iface = String(t.dropFirst(10)).trimmingCharacters(in: .whitespaces) }
+            if t.hasPrefix("gateway:") { gw = String(t.dropFirst(8)).trimmingCharacters(in: .whitespaces) }
+        }
+        guard let iface else { return "no default route (the link or DHCP is gone)" }
+        let name = Net.displayName(iface)
+        guard let gw, !gw.isEmpty else { return "\(name) (\(iface)) has a route but no gateway" }
+        let gwUp = shell("/sbin/ping", ["-c", "2", "-i", "0.5", "-t", "2", gw], timeout: 5).status == 0
+        return gwUp
+            ? "past the gateway \(gw) on \(name) (\(iface)): the link is up, the provider or the phone's mobile data is not"
+            : "the gateway \(gw) on \(name) (\(iface)) does not answer: the Wi-Fi / cable link or the hotspot itself"
     }
 
     // a path-changing click while bypassed: said, nothing done

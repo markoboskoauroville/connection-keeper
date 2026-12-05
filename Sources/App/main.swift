@@ -163,6 +163,11 @@ final class Stripe: NSObject {
     var bypassOnline: Bool?                     // request 114: the one ping of BYPASS (the green / red dot)
     var bypassPingMs: Double?
     var bypassPinging = false
+    var bypassMisses = 0                        // v100: checks in a row where nothing answered (1.1.1.1, 8.8.8.8, http)
+    var bypassDownSince: Date?                  // v100: the first silent check of a confirmed outage
+    var bypassDownHop = ""                      // v100: where it broke (no route / the gateway / past the gateway)
+    var bypassLoneLosses = 0                    // v100: lost pings to 1.1.1.1 that the second opinion answered (not outages)
+    var bypassLossHour = Date()
     var outsideTicksWanted: [String]?       // v85/v89: the last ticks asked from outside, applied after 1.5 s quiet
     var outsideTicksGen = 0
     var tickFlash: [String: (word: String, until: Date)] = [:]   // v89: a row unticked by the same-road rule says why

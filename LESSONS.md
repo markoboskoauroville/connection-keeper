@@ -2,6 +2,16 @@
 
 ## The decisions
 
+- **One lost ping is not an outage, in BYPASS too (v100, 5.12.2026).** v97's BYPASS watch sent ONE ping to 1.1.1.1 every
+  15 s and called its loss "the internet does not answer"; v98-v99 drew that as the red cross in the menu bar. On a phone
+  hotspot that loses about 1 ping in 40 this made the Mac look like it was "coming on and offline" every few minutes. Measured
+  5.12.2026 10:17-10:25: four "does not answer" lines in the log while a 2-second probe (1.1.1.1, 8.8.8.8, DNS, HTTPS)
+  never failed; the Wi-Fi stayed associated (RSSI about -45 dBm, SNR 35), the DHCP renew bound at once; 12-13 s from
+  "does not answer" to "answers again" is exactly one missed probe. The rule "Ping and HTTP, not ping alone" had been kept
+  by the keeper and forgotten by the monitor. v100: a lost ping asks 8.8.8.8 and the HTTP probe at once; only all three
+  silent twice in a row (5 s apart) is an OUTAGE, logged with the interface and the hop (no route / gateway silent / past the
+  gateway) and its length; lone losses are counted, one line an hour. Lesson: every watch that paints red needs a second
+  opinion and hysteresis, and the log must say which hop broke, or nobody can tell a lost packet from a dead line.
 - **A start must never end without a word (v97, 29.11.2026).** v39 decided "OFF stays off at login" and guessed a login
   start from the clock: a start in the first 10 minutes after boot. Marko reboots and starts the app from the star within
   minutes, so after one OFF (27.11.2026) every start quit with exit 0, no window and no log line, and he read it as "so in
