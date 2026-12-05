@@ -416,10 +416,11 @@ final class Stripe: NSObject {
         // moved ☁, TS and PING VM by 8 pt under the mouse
         _ = fixWidth(bondWord, textWidth("⇄ FRA 8 · 888↓ STRICT", .monospacedSystemFont(ofSize: 12, weight: .bold)))
         bondWord.alignment = .left
-        // request 114: BYPASS an action word of the top row, beside FRANKFURT and CROATIA, in a slot for its wider words
+        // v101 (5.12.2026, Marko: "In my connection keeper, bypass on and off should be at the top."): BYPASS is now the FIRST control of the top row.
+        // request 114: BYPASS an action word of the top row, in a slot for its wider words, in a slot for its wider words
         _ = fixWidth(bypassWord, textWidth("BYPASS OFF", .monospacedSystemFont(ofSize: 12, weight: .bold)) + 4)
         bypassWord.alignment = .left
-        let checkRow = NSStackView(views: [lights, frankfurtWord, croatiaWord, bypassWord, bondWord, cloudWord, tsWord, pingVMWord])
+        let checkRow = NSStackView(views: [bypassWord, lights, frankfurtWord, croatiaWord, bondWord, cloudWord, tsWord, pingVMWord])
         checkRow.orientation = .horizontal
         checkRow.spacing = 3
         checkRow.edgeInsets = NSEdgeInsets(top: 0, left: 8, bottom: 0, right: 6)

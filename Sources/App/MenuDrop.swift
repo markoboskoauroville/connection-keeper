@@ -150,18 +150,18 @@ final class MenuDrop: NSObject {
         allName.stringValue = "ALL TICKED"; allName.textColor = Ink.green
         let allRow = NSStackView(views: [allName, allSpeed, allTest, allResult]); allRow.spacing = 6
         let way = NSStackView(views: [frankfurt, croatia]); way.spacing = 14
-        let agg = NSStackView(views: [section("AGGREGATION"), bypass]); agg.spacing = 10
-        var bottom: [NSView] = []
+                var bottom: [NSView] = []
         for (t, sel, target) in [("Check now", #selector(Stripe.checkNow), s as AnyObject), ("Open the log", #selector(Stripe.openLog), s as AnyObject),
                                  ("Quit (back to the normal connection)", #selector(NSApplication.terminate(_:)), NSApp as AnyObject)] {
             let b = NSButton(title: t, target: target, action: sel)
             b.isBordered = false; b.font = .systemFont(ofSize: 12); b.contentTintColor = Ink.text; b.alignment = .left
             bottom.append(b)
         }
-        let views: [NSView] = [openButton, rule(), section("WAY"), way, rule(), section("LINES"), linesBox, allRow, rule(), agg, rule()] + bottom
+        // v101 (5.12.2026, Marko: "bypass on and off should be at the top"): the BYPASS switch is the first item of the drop-down
+        let views: [NSView] = [bypass, openButton, rule(), section("WAY"), way, rule(), section("LINES"), linesBox, allRow, rule()] + bottom
         for v in views { column.addArrangedSubview(v) }
         for v in column.arrangedSubviews where v is NSBox { v.widthAnchor.constraint(equalTo: column.widthAnchor, constant: -24).isActive = true }
-        column.setCustomSpacing(8, after: openButton)
+        column.setCustomSpacing(8, after: bypass); column.setCustomSpacing(8, after: openButton)
     }
 
     // the lines shown: those here now and those ticked (in the stripe's order: by family, wired first)

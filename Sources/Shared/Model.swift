@@ -2,7 +2,8 @@
 import Foundation
 
 // v38 (30.10.2026, Marko: "If permissions are not set, it needs to have text in the top right"): PERMISSIONS
-let CKVersion = 100
+// v101 (5.12.2026, Marko: "In my connection keeper, bypass on and off should be at the top."): the BYPASS switch is first in the window's top row and first in the menu-bar drop-down.
+let CKVersion = 101
 
 // The phase the keeper writes when the current connection is dead and no other one works (v5).
 let noOtherPrefix = "NO OTHER CONNECTION"
