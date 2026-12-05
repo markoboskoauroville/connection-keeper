@@ -68,7 +68,7 @@ extension Stripe {
             b.target = self
             b.action = #selector(menuBarClicked)
             b.sendAction(on: [.leftMouseUp, .rightMouseUp])     // v80: a right click opens FRANKFURT / CROATIA
-            b.toolTip = "Network Aggregate Connection Keeper\nInternet speed now: upload on top, download below (as iStat Menus).\nThe dot: green connected, red disconnected. Click: the drop-down controller (Open Connection Keeper on top). Right click: FRANKFURT / CROATIA."
+            b.toolTip = "Network Aggregate Connection Keeper\nInternet speed now: upload on top, download below (as iStat Menus).\nTwo meters: download (green, arrow down) and upload (red, arrow up); a red cross: no internet. Click: the drop-down controller (Open Connection Keeper on top). Right click: FRANKFURT / CROATIA."
         }
     }
 
@@ -95,19 +95,24 @@ extension Stripe {
         let font = NSFont.monospacedDigitSystemFont(ofSize: 9, weight: .regular)
         let lines = [istatRate(up), istatRate(down)]
         let textW = ceil(("88.88 Mb/s" as NSString).size(withAttributes: [.font: font]).width)
-        let dot: CGFloat = 9, gap: CGFloat = 5, h: CGFloat = 22, pad: CGFloat = 5    // pad: room for the pipes (kit menubar-hover)
-        let img = NSImage(size: NSSize(width: pad + dot + gap + textW + pad, height: h), flipped: false) { r in
+        // v98 (Marko 5.12.2026: "instead of having this dot, I want to have two kind of VU meters, same as Little Snitch,
+        // which shows connection speed ... If there is a cross, then it's not connected to the internet"): the dot is now
+        // two five-segment meters as Little Snitch draws them, download (arrow down, green, filling from the top) and
+        // upload (arrow up, red, filling from the bottom), one segment per decade of Mbit/s (0.01, 0.1, 1, 10, 100).
+        // No internet: both meters dark and a red cross over them. Amber download while NOTHING ONLY runs on fallback.
+        let meter: CGFloat = 16, gap: CGFloat = 5, h: CGFloat = 22, pad: CGFloat = 5    // pad: room for the pipes (kit menubar-hover)
+        let img = NSImage(size: NSSize(width: pad + meter + gap + textW + pad, height: h), flipped: false) { r in
             b.effectiveAppearance.performAsCurrentDrawingAppearance {
                 HoverCard.drawPipes(in: r)
                 NSGraphicsContext.current?.cgContext.translateBy(x: pad, y: 0)
-                // v82 (request 91): amber while NOTHING ONLY runs on its fallback line
+                let online = self.internetUp()
                 let fallback = NothingOnly.state?.hasPrefix("standby") == true
-                (self.internetUp() ? (fallback ? Ink.amber : Ink.green) : Ink.red).withAlphaComponent(0.85).setFill()
-                NSBezierPath(ovalIn: NSRect(x: 0, y: (h - dot) / 2, width: dot, height: dot)).fill()
+                MeterIcon.draw(down: online ? down : nil, up: online ? up : nil, height: h,
+                               downColor: fallback ? Ink.amber : Ink.green, upColor: Ink.red, crossed: !online)
                 let style = NSMutableParagraphStyle(); style.alignment = .right
                 let attrs: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: NSColor.labelColor, .paragraphStyle: style]
-                (lines[0] as NSString).draw(in: NSRect(x: dot + gap, y: h / 2 - 1, width: textW, height: 11), withAttributes: attrs)
-                (lines[1] as NSString).draw(in: NSRect(x: dot + gap, y: 1, width: textW, height: 11), withAttributes: attrs)
+                (lines[0] as NSString).draw(in: NSRect(x: meter + gap, y: h / 2 - 1, width: textW, height: 11), withAttributes: attrs)
+                (lines[1] as NSString).draw(in: NSRect(x: meter + gap, y: 1, width: textW, height: 11), withAttributes: attrs)
             }
             return true
         }
@@ -128,7 +133,7 @@ extension Stripe {
     func showLed() {
         let up = internetUp()
         led.color = up ? Ink.green : Ink.red
-        if up != lastMenuUp { lastMenuUp = up; showMenuBarSpeed(lastMenuSpeed.0, lastMenuSpeed.1) }   // the dot follows
+        if up != lastMenuUp { lastMenuUp = up; showMenuBarSpeed(lastMenuSpeed.0, lastMenuSpeed.1) }   // the meters and the cross follow
     }
 
     // v43 (Marko 1.11.2026: "I have an icon on the menu bar. When I click it, nothing happens. When I click it, my user
@@ -220,6 +225,50 @@ enum MenuBarPlace {
         if s.status != .enabled {
             do { try s.register(); appendLog("\(logStamp()) LOGIN ITEM registered (status \(s.status.rawValue))") }
             catch { appendLog("\(logStamp()) LOGIN ITEM could not be registered: \(error.localizedDescription) (System Settings > General > Login Items)") }
+        }
+    }
+}
+
+// v98: Little Snitch's traffic meter, drawn in 16 x 22 pt: two columns of five bars with a small arrow at the end each
+// column fills toward. Download on the left (arrow at the bottom, lit from the top), upload on the right (arrow on top,
+// lit from the bottom). A lit bar per decade: > 0.01, 0.1, 1, 10, 100 Mbit/s.
+enum MeterIcon {
+    static func level(_ bytesPerSecond: Double?) -> Int {
+        guard let b = bytesPerSecond, b > 0 else { return 0 }
+        let m = b * 8 / 1_000_000
+        return [0.01, 0.1, 1, 10, 100].filter { m >= $0 }.count
+    }
+    static func draw(down: Double?, up: Double?, height h: CGFloat, downColor: NSColor, upColor: NSColor, crossed: Bool) {
+        let colW: CGFloat = 6, colGap: CGFloat = 4, barH: CGFloat = 2, barGap: CGFloat = 1, arrowH: CGFloat = 3.5
+        let bars = 5
+        let stackH = CGFloat(bars) * barH + CGFloat(bars - 1) * barGap
+        let total = stackH + 1.5 + arrowH
+        let y0 = (h - total) / 2                                   // bottom of the whole drawing (unflipped)
+        let dim = NSColor.labelColor.withAlphaComponent(0.25)
+        func column(x: CGFloat, lit: Int, color: NSColor, arrowDown: Bool) {
+            // arrowDown: arrow at the bottom, bars above it, lit from the TOP; else arrow on top, bars below, lit from the BOTTOM
+            let barsBottom = arrowDown ? y0 + arrowH + 1.5 : y0
+            for i in 0..<bars {                                   // i = 0 is the bottom bar
+                let on = arrowDown ? i >= bars - lit : i < lit
+                (on ? color.withAlphaComponent(0.9) : dim).setFill()
+                NSBezierPath(rect: NSRect(x: x, y: barsBottom + CGFloat(i) * (barH + barGap), width: colW, height: barH)).fill()
+            }
+            let a = NSBezierPath()
+            if arrowDown {
+                a.move(to: NSPoint(x: x, y: y0 + arrowH)); a.line(to: NSPoint(x: x + colW, y: y0 + arrowH)); a.line(to: NSPoint(x: x + colW / 2, y: y0))
+            } else {
+                let t = y0 + stackH + 1.5
+                a.move(to: NSPoint(x: x, y: t)); a.line(to: NSPoint(x: x + colW, y: t)); a.line(to: NSPoint(x: x + colW / 2, y: t + arrowH))
+            }
+            a.close(); NSColor.labelColor.withAlphaComponent(0.55).setFill(); a.fill()
+        }
+        column(x: 0, lit: crossed ? 0 : level(down), color: downColor, arrowDown: true)
+        column(x: colW + colGap, lit: crossed ? 0 : level(up), color: upColor, arrowDown: false)
+        if crossed {
+            let w = colW * 2 + colGap, c = NSBezierPath()
+            c.move(to: NSPoint(x: 0, y: y0)); c.line(to: NSPoint(x: w, y: y0 + total))
+            c.move(to: NSPoint(x: 0, y: y0 + total)); c.line(to: NSPoint(x: w, y: y0))
+            c.lineWidth = 2; c.lineCapStyle = .round; Ink.red.setStroke(); c.stroke()
         }
     }
 }
