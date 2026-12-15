@@ -112,7 +112,6 @@ extension Stripe {
         view.paint = { [weak self, weak b] r in
             guard let self, let b else { return }
             b.effectiveAppearance.performAsCurrentDrawingAppearance {
-                HoverCard.drawPipes(in: r)
                 NSGraphicsContext.current?.cgContext.translateBy(x: pad, y: 0)
                 let online = self.internetUp()
                 let fallback = NothingOnly.state?.hasPrefix("standby") == true

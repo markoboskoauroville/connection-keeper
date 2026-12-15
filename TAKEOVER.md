@@ -1,3 +1,4 @@
+**v103, 15.12.2026 (CURRENT):** the grey pipes at both ends of the menu-bar item are gone too (Marko: "when you change the color of my numbers of the aggregation service, remove pipe as well"). v102 had the copper numbers.
 **v102, 15.12.2026 (CURRENT):** the menu-bar speed numbers are copper #e8a07a (Marko: "the numbers ... showing me the current speed up there in the menu bar should be also copper"). Only the text colour in MenuBar.swift changed.
 **5.12.2026, v101: BYPASS at the top.** Marko: "In my connection keeper, bypass on and off should be at the top." The BYPASS ON / BYPASS OFF switch (same word, same action, id bypass / drop-bypass) is now the first control of the window's top row (Sources/App/main.swift checkRow, before the lights) and the first item of the menu-bar drop-down (Sources/App/MenuDrop.swift, above Open; the AGGREGATION header that only held it is gone).
 

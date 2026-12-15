@@ -985,3 +985,9 @@ What they are: uncommitted edits found in the checkout on 29.11.2026, from anoth
 > Same for color of the numbers of my aggregation service which is showing me the current speed up there in the menu bar should be also copper.
 
 **Status 15.12.2026:** built in v102. The two speed numbers beside the meters in the menu bar are copper #e8a07a instead of white (MenuBar.swift). Meters, red cross and amber fallback unchanged.
+
+## 15.12.2026, v103 (pipes out of the menu-bar item)
+
+> when you change the color of my numbers of the aggregation service, remove pipe as well.
+
+**Status 15.12.2026:** built in v103. The two grey pipes drawn at the ends of the menu-bar item are removed (MenuBar.swift); the speed numbers stay copper; the item keeps its 5 pt padding as the small space.
