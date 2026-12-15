@@ -119,7 +119,7 @@ extension Stripe {
                 MeterIcon.draw(down: online ? down : nil, up: online ? up : nil, height: h,
                                downColor: fallback ? Ink.amber : MeterIcon.green, upColor: MeterIcon.red, crossed: !online)
                 let style = NSMutableParagraphStyle(); style.alignment = .right
-                let attrs: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: NSColor.white, .paragraphStyle: style]
+                let attrs: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: NSColor(srgbRed: 0.910, green: 0.627, blue: 0.478, alpha: 1), .paragraphStyle: style]   // v102: speed numbers COPPER #e8a07a (Marko 15.12.2026)
                 (lines[0] as NSString).draw(in: NSRect(x: meter + gap, y: h / 2 - 1, width: textW, height: 11), withAttributes: attrs)
                 (lines[1] as NSString).draw(in: NSRect(x: meter + gap, y: 1, width: textW, height: 11), withAttributes: attrs)
             }

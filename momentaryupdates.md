@@ -979,3 +979,9 @@ What it means (the coordinator's brief, 01:45): the Mac's own traffic stays on a
 What they are: uncommitted edits found in the checkout on 29.11.2026, from another session. (1) ck-aggregate keeps the Mac's Wi-Fi out of the internet lines while it is joined to a video transmitter's own local network (SSIDs beginning Accsoon_, CineView_, CineEye_). (2) Comments in Ports.swift that change AbletonOSC's port from 11001 to 11011.
 
 **Status 29.11.2026:** (1) built in v97 as its own commit, checked by six cases in the same-line selftest. (2) not built: comments only and against MANTRA_MANIFEST ports.md (11001 is AbletonOSC's real answer port); kept as docs/patches/ports-11011-comments-NOT-BUILT.patch.
+
+## 15.12.2026, v102 (speed numbers copper)
+
+> Same for color of the numbers of my aggregation service which is showing me the current speed up there in the menu bar should be also copper.
+
+**Status 15.12.2026:** built in v102. The two speed numbers beside the meters in the menu bar are copper #e8a07a instead of white (MenuBar.swift). Meters, red cross and amber fallback unchanged.
