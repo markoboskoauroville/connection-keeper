@@ -31,6 +31,30 @@ func menuBarRate(_ bytesPerSecond: Double?) -> String {
     return String(repeating: "\u{2007}", count: max(0, 4 - s.count)) + s
 }
 
+// The speed numbers' look, shared by the menu bar and `--print-bar-colour` (tests/bar_colour_test.py).
+func menuBarSpeedAttrs(_ font: NSFont) -> [NSAttributedString.Key: Any] {
+    let style = NSMutableParagraphStyle(); style.alignment = .right
+    return [.font: font, .foregroundColor: Ink.kitOrange, .paragraphStyle: style]   // v104: the speed numbers in the kit orange
+}
+
+// A solid pixel of the numbers as they are really drawn, as #rrggbb.
+func menuBarDrawnColour() -> String {
+    let w = 200, h = 80
+    guard let space = CGColorSpace(name: CGColorSpace.sRGB),
+          let cg = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4, space: space,
+                             bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return "no bitmap" }
+    NSGraphicsContext.saveGraphicsState()
+    NSGraphicsContext.current = NSGraphicsContext(cgContext: cg, flipped: false)
+    ("88" as NSString).draw(in: NSRect(x: 0, y: 0, width: w, height: h), withAttributes: menuBarSpeedAttrs(.monospacedDigitSystemFont(ofSize: 60, weight: .bold)))
+    NSGraphicsContext.restoreGraphicsState()
+    guard let data = cg.data else { return "no pixels" }
+    let px = data.bindMemory(to: UInt8.self, capacity: w * h * 4)
+    for i in stride(from: 0, to: w * h * 4, by: 4) where px[i + 3] == 255 {
+        return String(format: "#%02x%02x%02x", px[i], px[i + 1], px[i + 2])
+    }
+    return "nothing drawn"
+}
+
 extension Stripe {
     func setUpMenuBar() {
         let item = MenuBarPlace.make()
@@ -117,8 +141,7 @@ extension Stripe {
                 let fallback = NothingOnly.state?.hasPrefix("standby") == true
                 MeterIcon.draw(down: online ? down : nil, up: online ? up : nil, height: h,
                                downColor: fallback ? Ink.amber : MeterIcon.green, upColor: MeterIcon.red, crossed: !online)
-                let style = NSMutableParagraphStyle(); style.alignment = .right
-                let attrs: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: NSColor(srgbRed: 0.910, green: 0.627, blue: 0.478, alpha: 1), .paragraphStyle: style]   // v102: speed numbers COPPER #e8a07a (Marko 15.12.2026)
+                let attrs = menuBarSpeedAttrs(font)
                 (lines[0] as NSString).draw(in: NSRect(x: meter + gap, y: h / 2 - 1, width: textW, height: 11), withAttributes: attrs)
                 (lines[1] as NSString).draw(in: NSRect(x: meter + gap, y: 1, width: textW, height: 11), withAttributes: attrs)
             }

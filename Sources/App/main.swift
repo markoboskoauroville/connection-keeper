@@ -29,6 +29,7 @@ enum Ink {
     static let amber = NSColor(calibratedRed: 0.98, green: 0.72, blue: 0.20, alpha: 1)
     static let red = NSColor(calibratedRed: 0.95, green: 0.33, blue: 0.30, alpha: 1)
     static let grey = NSColor(calibratedWhite: 0.40, alpha: 1)
+    static let kitOrange = NSColor(srgbRed: 0xE9 / 255.0, green: 0x85 / 255.0, blue: 0x3B / 255.0, alpha: 1)   // v104: #e9853b, the resting menu-bar colour (Marko 26.12.2026)
     static let yellow = NSColor(calibratedRed: 1.0, green: 0.86, blue: 0.20, alpha: 1)   // v12: the ping section (Marko)
 }
 
@@ -1324,6 +1325,9 @@ func loadAgents() {
         for l in Aggregation.ensureAgents() { appendLog("\(logStamp()) AGENT \(l) was not loaded (macOS Login Items: not allowed in the background?): loaded it") }
     }
 }
+
+// tests/bar_colour_test.py: answers before anything of the app starts (no log, no window, no network)
+if CommandLine.arguments.contains("--print-bar-colour") { print(menuBarDrawnColour()); exit(0) }
 
 let app = NSApplication.shared
 // request 110/111 (24.11.2026): App Nap stopped the stripe's timers and held back the distributed notifications (ticks,

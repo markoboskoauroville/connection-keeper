@@ -1,10 +1,11 @@
+# Tests only since v104: every release is built and signed on the Mac (Marko 25.12.2026).
 name: build
 on:
   push:
     branches: [main]
   workflow_dispatch:
 permissions:
-  contents: write
+  contents: read
 env:
   APP: "Network Aggregate Connection Keeper (Mantra)"
   VERSION_FILE: Sources/Shared/Model.swift
@@ -117,13 +118,3 @@ jobs:
           name: selftest-window
           path: build/selftest-window.png
           if-no-files-found: ignore
-      - name: Pack
-        run: cd build && cp "$(ls *-connection-keeper-v*.zip | head -1)" app.zip
-      - name: Release (Latest)
-        if: github.ref == 'refs/heads/main'      # v91: a run started by hand on another ref checks, never releases
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          V=$(sed -n 's/^let CKVersion = \([0-9]*\)/\1/p' "$VERSION_FILE")
-          if gh release view "v$V" >/dev/null 2>&1; then gh release upload "v$V" build/app.zip build/ck-bond-server-linux-arm64 --clobber
-          else gh release create "v$V" build/app.zip build/ck-bond-server-linux-arm64 --target "$GITHUB_SHA" --latest --title "$APP v$V" --notes "$(git log -1 --format=%s)"; fi
